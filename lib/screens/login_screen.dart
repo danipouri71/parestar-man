@@ -128,12 +128,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
               if (_codeSent) ...[
                 const SizedBox(height: 10),
-                Text(
-                  _resendIn > 0
-                      ? 'ارسال مجدد کد تا $_resendIn ثانیه دیگر'
-                      : 'کد را دریافت نکردید؟ دوباره تلاش کنید',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
+                TextButton( // PM-FIX172-C: resend is now tappable
+                  onPressed: _busy || _resendIn > 0 ? null : _sendCode,
+                  child: Text(
+                    _resendIn > 0
+                        ? 'ارسال مجدد کد تا $_resendIn ثانیه دیگر'
+                        : 'کد را دریافت نکردید؟ دوباره تلاش کنید',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
