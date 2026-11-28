@@ -70,7 +70,14 @@ class _HomeTabState extends State<_HomeTab> {
       try {
         final r = await widget.api.activeOrder();
         if (r['has_active'] == true && r['order'] != null) {
-          active = r['order'] as Map<String, dynamic>;
+          // PM-FIX173-B: only LIVE orders surface as the active card -
+          // expired/cancelled belong to history, not a second message surface.
+          final st = (r['order']['status'] ?? '').toString();
+          const liveStatuses = ['awaiting_acceptance', 'accepted', 'on_the_way',
+            'arrived', 'verifying_doctor_order', 'awaiting_payment', 'in_progress'];
+          if (liveStatuses.contains(st)) {
+            active = r['order'] as Map<String, dynamic>;
+          }
         }
       } on ApiException {}
       if (!mounted) return;

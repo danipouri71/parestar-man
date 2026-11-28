@@ -34,8 +34,17 @@ class _WaitingState extends State<WaitingScreen> {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1),
         (_) { if (mounted) setState(() {}); });
-    _poll = Timer.periodic(const Duration(seconds: 8), (_) => _check());
+    _poll = Timer.periodic(const Duration(seconds: 8), (_) { if (mounted) _check(); }); // PM-FIX173-A
     _check().then((_) => _initDeadline());
+  }
+
+  @override
+  void dispose() {
+    // PM-FIX173-A: cancel timers on leave - the old code kept polling
+    // orderDetails every 1s/8s forever after pushAndRemoveUntil (cancel path).
+    _tick?.cancel();
+    _poll?.cancel();
+    super.dispose();
   }
 
   void _initDeadline() {
