@@ -12,7 +12,7 @@ workflows:
       - name: دریافت پکیج‌ها
         script: flutter pub get
       - name: بیلد APK
-        script: flutter build apk --debug
+        script: flutter build apk --debug --android-skip-build-dependency-validation
     artifacts:
       - build/app/outputs/flutter-apk/app-debug.apk
     publishing:
