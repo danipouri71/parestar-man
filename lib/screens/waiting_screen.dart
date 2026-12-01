@@ -33,7 +33,19 @@ class _WaitingState extends State<WaitingScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1),
-        (_) { if (mounted) setState(() {}); });
+        (_) {
+      if (!mounted) return;
+      // PM-FIX175-A: deadline passed but server still awaiting (server-side
+      // expiry is unwired, Task 153) -> flip locally so the UI leaves the
+      // spinner state and shows the red banner.
+      if (_status == 'awaiting_acceptance' &&
+          _deadline != null && DateTime.now().isAfter(_deadline!)) {
+        _status = 'expired';
+        _tick?.cancel();
+        _poll?.cancel();
+      }
+      setState(() {});
+    });
     _poll = Timer.periodic(const Duration(seconds: 8), (_) { if (mounted) _check(); }); // PM-FIX173-A
     _check().then((_) => _initDeadline());
   }
@@ -188,6 +200,9 @@ class _WaitingState extends State<WaitingScreen> {
             content: Text('برای خروج از این صفحه، از دکمه «لغو درخواست (رایگان)» استفاده کنید.',
                 style: TextStyle(fontSize: 13)),
             behavior: SnackBarBehavior.floating));
+        } else {
+          Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => HomeScreen(api: widget.api)), (_) => false); // PM-FIX175-A3
         }
       },
       child: Directionality(textDirection: TextDirection.rtl, child: Scaffold(
@@ -261,7 +276,9 @@ class _WaitingState extends State<WaitingScreen> {
                       color: accepted ? const Color(0xFF0F9D6A) : const Color(0xFFDC2626))),
               if (accepted && nurseName.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text('پرستار: $nurseName', style: const TextStyle(fontSize: 13)),
+                Text('پرستار: $nurseName',
+                    style: const TextStyle(
+                        fontSize: 13, color: Color(0xFF065F46), fontWeight: FontWeight.w600)), // PM-FIX175-C
               ],
               if (!accepted) ...[
                 const SizedBox(height: 6),

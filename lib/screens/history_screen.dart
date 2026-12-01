@@ -52,20 +52,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final body = Column(children: [
-      Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+      SafeArea(top: true, bottom: false, child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [  // PM-FIX175-B
         for (final (i, label) in const [(0, 'همه'), (1, 'جاری'), (2, 'انجام‌شده')])
           Padding(padding: const EdgeInsets.only(left: 8), child: ChoiceChip(
             label: Text(label, style: const TextStyle(fontSize: 12)),
             selected: _filter == i, onSelected: (_) => setState(() => _filter = i),
             selectedColor: AppColors.tealSoft)),
-      ])),
+      ]))),
       Expanded(child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _filtered.isEmpty
               ? const Center(child: Text('سفارشی در این دسته نیست',
                   style: TextStyle(fontSize: 12.5, color: AppColors.subLight)))
               : RefreshIndicator(onRefresh: _load, child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                   itemCount: _filtered.length,
                   itemBuilder: (_, i) {
                     final o = _filtered[i] as Map<String, dynamic>;
