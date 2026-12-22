@@ -1,0 +1,5 @@
+POST /orders/quote        {service_id, city_id?, care_shift?, care_hours?}                          → {base_price, travel_fee}   (فقط نمایش — مهر نهایی هنگام ثبت)GET  /addresses           فهرست آدرس‌های کاربرPOST /addresses           {title, full_address, lat, lng, city_id?}GET  /patients            فهرست پروفایل بیماران کاربرPOST /orders              JSON یا multipart — اگر عکس نسخه هست: multipart با فیلد «prescription»GET  /orders/{id}         → {id, code, status, status_label, base_price, travel_fee,                             urgency_amount, total_estimate, nurse?: {name, rating_avg}}POST /orders/{id}/cancel  پیام خطای سرور عیناً به کاربر نمایش داده شود
+
+قاعده شهر: اگر city_id ارسال نشد، سرور از lat/lng با معکوس‌جوی نشان (تصمیم ۳۷) شهر را تعیین کند؛نقطه خارج از شهرهای فعال = خطای «این شهر هنوز تحت پوشش...» (تصمیم ۴۰)
+
+اعلان‌ها: صفحه انتظار فعلاً polling هر ۸ ثانیه است؛ با Pushe/FCM جایگزین می‌شود (تصمیم ۳۷)آپلود: prescription multipart/form-data — مسیر فایل در orders.prescription_path ذخیره شود (تکه ۵)
