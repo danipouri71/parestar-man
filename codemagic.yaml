@@ -8,19 +8,6 @@ workflows:
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build Debug APK
-        script: flutter build apk --debug
-    artifacts:
-      - build/app/outputs/flutter-apk/*.apk
-
-  android-apk:
-    name: Android Release APK
-    max_build_duration: 60
-    environment:
-      flutter: 3.47.5
-    scripts:
-      - name: Get Flutter packages
-        script: flutter pub get
-      - name: Build Release APK
-        script: flutter build apk --release
+        script: flutter build apk --debug --stacktrace
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
