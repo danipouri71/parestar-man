@@ -8,6 +8,6 @@ workflows:
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build Debug APK
-        script: flutter build apk --debug --stacktrace
+        script: flutter build apk --debug --verbose
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
