@@ -8,6 +8,11 @@ import 'theme.dart';
 import 'api_client.dart';
 import 'screens/login_screen.dart';
 
+const String _apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://127.0.0.1:8081/parestaraman-server/public',
+);
+
 void main() => runApp(const ParestarManApp());
 
 class ParestarManApp extends StatelessWidget {
@@ -25,10 +30,3 @@ class ParestarManApp extends StatelessWidget {
       supportedLocales: const [Locale('fa')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: LoginScreen(api: ApiClient(baseUrl: 'http://10.0.2.2/parestaraman-server/public')),
-    );
-  }
-}
