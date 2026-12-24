@@ -7,7 +7,9 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
+      - name: Analyze project
+        script: dart analyze
       - name: Build Debug APK
-        script: flutter build apk --debug --verbose
+        script: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
