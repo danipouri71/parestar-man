@@ -66,7 +66,7 @@ Widget _infoBox(String text) => Container(
   child: Text(text, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1E40AF), height: 1.9)),
 );
 
-Widget _priceBox(Map<String, dynamic>? q, {int urgency = 0, String? tipLabel}) {
+Widget _priceBox(Map<String, dynamic>? q, {int urgency = 0}) {
   final base = q == null ? 0 : (q['base_price'] as num).toInt();
   final travel = q == null ? 0 : (q['travel_fee'] as num).toInt();
   final total = base + travel + urgency;
@@ -176,13 +176,18 @@ class _U2State extends State<ServiceDetailScreen> {
         if (_d.isCare) ...[
           Text('نوع مراقبت', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          ..._careOptions.map((o) => RadioListTile<String>(
-            value: o.$1, groupValue: _d.careShift,
+          RadioGroup<String>(
+            groupValue: _d.careShift,
             onChanged: (v) { setState(() => _d.careShift = v); _loadQuote(); },
-            title: Text(o.$2, style: const TextStyle(fontSize: 13.5)),
-            subtitle: Text(o.$3, style: const TextStyle(fontSize: 11)),
-            dense: true,
-          )),
+            child: Column(
+              children: _careOptions.map((o) => RadioListTile<String>(
+                value: o.$1,
+                title: Text(o.$2, style: const TextStyle(fontSize: 13.5)),
+                subtitle: Text(o.$3, style: const TextStyle(fontSize: 11)),
+                dense: true,
+              )).toList(),
+            ),
+          ),
           if (_d.careShift!.startsWith('hourly')) ...[
             Row(children: [
               const Text('تعداد ساعت:', style: TextStyle(fontSize: 13)),
@@ -426,23 +431,21 @@ class _U4State extends State<PatientScreen> {
   }
 
   void _continue() {
-    final d = widget.draft;
     if (_selectedPatientId == null && _name.text.trim().length < 2) {
       _snack(context, 'نام بیمار را وارد کنید.');
       return;
     }
-    d
+    widget.draft
       ..patientId = _selectedPatientId
       ..patientName = _name.text.trim()
       ..conditionNote = _cond.text.trim()
       ..nurseNote = _note.text.trim();
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => TimeUrgencyScreen(api: widget.api, draft: d)));
+        builder: (_) => TimeUrgencyScreen(api: widget.api, draft: widget.draft)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final d = widget.draft;
     return _Shell(
       title: 'اطلاعات بیمار', step: 3,
       children: [
@@ -516,7 +519,7 @@ class _U5State extends State<TimeUrgencyScreen> {
                   Row(children: [
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: selYear,
+                        initialValue: selYear,
                         decoration: const InputDecoration(labelText: 'سال'),
                         items: [baseJ.year, baseJ.year + 1]
                             .map((y) => DropdownMenuItem(value: y, child: Text(_faDigits('$y'))))
@@ -527,7 +530,7 @@ class _U5State extends State<TimeUrgencyScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: selMonth,
+                        initialValue: selMonth,
                         decoration: const InputDecoration(labelText: 'ماه'),
                         items: List.generate(12, (i) => i + 1)
                             .map((m) => DropdownMenuItem(value: m, child: Text(_faDigits('$m'))))
@@ -538,7 +541,7 @@ class _U5State extends State<TimeUrgencyScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: selDay,
+                        initialValue: selDay,
                         decoration: const InputDecoration(labelText: 'روز'),
                         items: List.generate(maxDay, (i) => i + 1)
                             .map((d) => DropdownMenuItem(value: d, child: Text(_faDigits('$d'))))
