@@ -20,13 +20,22 @@ class ParestarManApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final apiClient = ApiClient(baseUrl: _apiBaseUrl);
+
     return MaterialApp(
       title: 'پرستار من',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system, // تصمیم ۳۰
-      locale: const Locale('fa'),  // تصمیم ۱۳: MVP فقط فارسی
+      locale: const Locale('fa'), // تصمیم ۱۳: MVP فقط فارسی
       supportedLocales: const [Locale('fa')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: LoginScreen(api: apiClient),
+    );
+  }
+}
