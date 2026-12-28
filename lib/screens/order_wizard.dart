@@ -70,24 +70,36 @@ Widget _priceBox(Map<String, dynamic>? q, {int urgency = 0}) {
   final base = q == null ? 0 : (q['base_price'] as num).toInt();
   final travel = q == null ? 0 : (q['travel_fee'] as num).toInt();
   final total = base + travel + urgency;
-  Row row(String l, String v, {bool bold = false}) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [Text(l, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
-      Text(v, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.bold : FontWeight.normal))],
-  );
-  return Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.lineLight)),
-    child: Column(children: [
-      row('قیمت مبنا', base == 0 ? '—' : '${_money(base)} تومان'),
-      const SizedBox(height: 6),
-      row('رفت‌وآمد', travel == 0 ? '—' : '${_money(travel)} تومان'),
-      if (urgency > 0) ...[const SizedBox(height: 6), row('افزایش فوریت', '+ ${_money(urgency)} تومان')],
-      const Divider(height: 18),
-      row('جمع', '$total تومان', bold: true),
-    ]),
-  );
+  return Builder(builder: (context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? AppColors.cardDark : Colors.white;
+    final border = isDark ? Colors.white12 : AppColors.lineLight;
+    final fg = isDark ? Colors.white : AppColors.textLight;
+    final sub = isDark ? Colors.white70 : const Color(0xFF4B5563);
+    Row row(String l, String v, {bool bold = false}) => Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(l, style: TextStyle(fontSize: 12.5, color: bold ? fg : sub, fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+        Text(v, style: TextStyle(fontSize: 12.5, color: fg, fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(children: [
+        row('قیمت مبنا', base == 0 ? '—' : '${_money(base)} تومان'),
+        const SizedBox(height: 6),
+        row('رفت‌وآمد', travel == 0 ? '—' : '${_money(travel)} تومان'),
+        if (urgency > 0) ...[const SizedBox(height: 6), row('افزایش فوریت', '+ ${_money(urgency)} تومان')],
+        const Divider(height: 18),
+        row('جمع', '${_money(total)} تومان', bold: true),
+      ]),
+    );
+  });
 }
 
 String _money(int n) {
