@@ -78,10 +78,29 @@ class _WaitingState extends State<WaitingScreen> {
   String get _mmss =>
       '${(_elapsed ~/ 60).toString().padLeft(2, '0')}:${(_elapsed % 60).toString().padLeft(2, '0')}';
 
+  String _money(int n) {
+    final s = n.abs().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return n < 0 ? '-$b' : b.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final accepted = _status == 'accepted';
     final nurseName = (_order?['nurse']?['name'] ?? '').toString();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subColor = isDark ? Colors.white70 : AppColors.subLight;
+    final statusBg = accepted
+        ? (isDark ? const Color(0xFF0E3A2C) : const Color(0xFFE8F7F0))
+        : (isDark ? const Color(0xFF3F161A) : const Color(0xFFFDEEEE));
+    final statusBorder = accepted
+        ? (isDark ? const Color(0xFF34D399) : const Color(0xFF0F9D6A))
+        : (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626));
+
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(title: const Text('درخواست شما ثبت شد', style: TextStyle(fontSize: 15))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
@@ -99,51 +118,64 @@ class _WaitingState extends State<WaitingScreen> {
           Center(child: Text('به‌محض پذیرش، اطلاع می‌گیرید',
               style: Theme.of(context).textTheme.bodySmall)),
         ] else ...[
-          Container(padding: const EdgeInsets.all(16),
+          Container(
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: accepted ? const Color(0xFFE8F7F0) : const Color(0xFFFDEEEE),
+              color: statusBg,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: accepted ? const Color(0xFF0F9D6A) : const Color(0xFFDC2626))),
+              border: Border.all(color: statusBorder),
+            ),
             child: Column(children: [
               Text(accepted ? '✓ درخواست شما پذیرفته شد' : 'سفارش پذیرفته نشد',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold,
-                      color: accepted ? const Color(0xFF0F9D6A) : const Color(0xFFDC2626))),
+                      color: statusBorder)),
               if (accepted && nurseName.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text('پرستار: $nurseName', style: const TextStyle(fontSize: 13)),
                 const SizedBox(height: 4),
-                const Text('صفحه پیگیری زنده در مرحله بعدی اضافه می‌شود',
-                    style: TextStyle(fontSize: 11, color: AppColors.subLight)),
+                Text('صفحه پیگیری زنده در مرحله بعدی اضافه می‌شود',
+                    style: TextStyle(fontSize: 11, color: subColor)),
               ],
               if (!accepted) ...[
                 const SizedBox(height: 6),
                 const Text('می‌توانید فوریت را افزایش دهید یا سفارش را تکرار کنید.',
                     style: TextStyle(fontSize: 12.5)),
               ],
-            ])),
+            ]),
+          ),
         ],
         const SizedBox(height: 20),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('کد سفارش', style: TextStyle(fontSize: 12.5, color: AppColors.subLight)),
+            Text('کد سفارش', style: TextStyle(fontSize: 12.5, color: subColor)),
             Text(widget.code, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           ]),
           const Divider(height: 16),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('مبلغ اولیه (وسایل بعداً اضافه می‌شود)',
-                style: TextStyle(fontSize: 12.5, color: AppColors.subLight)),
-            Text('${widget.initialTotal} تومان',
+            Text('مبلغ اولیه (وسایل بعداً اضافه می‌شود)',
+                style: TextStyle(fontSize: 12.5, color: subColor)),
+            Text('${_money(widget.initialTotal)} تومان',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.teal)),
           ]),
         ]))),
         if (_status == 'awaiting_acceptance' && widget.isImmediate) ...[
           const SizedBox(height: 12),
-          Container(padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFFFF8E6),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF3A290D) : const Color(0xFFFFF8E6),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFDBA74))),
-            child: const Text('⏱️ اگر تا ۱۵ دقیقه پذیرفته نشود، می‌توانید فوریت را افزایش دهید یا سفارش را تکرار کنید.',
-              style: TextStyle(fontSize: 11.5, color: Color(0xFF9A3412), height: 1.9))),
+              border: Border.all(color: isDark ? const Color(0xFFF59E0B) : const Color(0xFFFDBA74)),
+            ),
+            child: Text(
+              '⏱️ اگر تا ۱۵ دقیقه پذیرفته نشود، می‌توانید فوریت را افزایش دهید یا سفارش را تکرار کنید.',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF9A3412),
+                height: 1.9,
+              ),
+            ),
+          ),
         ],
         const SizedBox(height: 20),
         if (_status == 'awaiting_acceptance')
