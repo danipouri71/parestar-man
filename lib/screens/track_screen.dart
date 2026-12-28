@@ -178,4 +178,165 @@ class _TrackScreenState extends State<TrackScreen> {
                           : (current
                               ? Icons.radio_button_checked
                               : Icons.radio_button_off),
-                      size: 
+                      size: 18,
+                      color: done || current ? activeTeal : lineColor,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      s.$2,
+                      style: TextStyle(
+                        fontSize: current ? 13.5 : 12.5,
+                        fontWeight:
+                            current ? FontWeight.bold : FontWeight.normal,
+                        color: done || current ? doneTextColor : subColor,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+
+    // وضعیت‌های خاص
+    if (status == 'cancelled' || status == 'expired') {
+      widgets.add(
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF3F161A) : const Color(0xFFFDEEEE),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+            ),
+          ),
+          child: Text(
+            'این سفارش ${o['status_label'] ?? 'بسته شده است'}.',
+            style: TextStyle(
+              color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626),
+              fontSize: 13,
+            ),
+          ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+
+    // دکمه پرداخت — فقط از وضعیت درست (تکه ۶ سرور هم قفل است)
+    final cashPending = invoice != null &&
+        invoice['status'] == 'awaiting' &&
+        invoice['method'] == 'cash' &&
+        invoice['cash_user_marked_at'] != null;
+    if (status == 'awaiting_payment' && invoice != null && !cashPending) {
+      widgets.add(
+        FilledButton.icon(
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PaymentScreen(api: widget.api, order: o),
+              ),
+            );
+            _load(silent: true);
+          },
+          icon: const Icon(Icons.payment),
+          label: Text(
+            'پرداخت فاکتور — ${money((invoice['total'] as num).toInt())} تومان',
+          ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+    if (cashPending) {
+      widgets.add(
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF3A290D) : const Color(0xFFFFF8E6),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDark ? const Color(0xFFF59E0B) : const Color(0xFFFDBA74),
+            ),
+          ),
+          child: Text(
+            '💵 پرداخت نقدی ثبت شد — در انتظار تایید پرستار…',
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF9A3412),
+            ),
+          ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+
+    // امتیاز — U12
+    if (status == 'completed' && !reviewed) {
+      widgets.add(
+        FilledButton.icon(
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => RatingScreen(
+                  api: widget.api,
+                  orderId: widget.orderId,
+                  nurseName: (nurse?['name'] ?? '').toString(),
+                ),
+              ),
+            );
+            _load(silent: true);
+          },
+          icon: const Icon(Icons.star),
+          label: const Text('ثبت امتیاز و نظر'),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+    if (status == 'completed' && reviewed) {
+      widgets.add(
+        Center(
+          child: Text(
+            'امتیاز شما ثبت شد ✓',
+            style: TextStyle(fontSize: 12, color: successColor),
+          ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+
+    // چت — تصمیم ۳۲
+    if (nurse != null && status != 'cancelled' && status != 'expired') {
+      widgets.add(
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ChatScreen(
+                  api: widget.api,
+                  orderId: widget.orderId,
+                  peerName: (nurse['name'] ?? 'پرستار').toString(),
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('💬 گفتگو با پرستار'),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
+
+    widgets.add(
+      OutlinedButton(
+        onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => HomeScreen(api: widget.api)),
+          (_) => false,
+        ),
+        child: const Text('بازگشت به خانه'),
+      ),
+    );
+    return widgets;
+  }
+}
