@@ -159,34 +159,71 @@ class _NotificationsTabState extends State<_NotificationsTab> {
     } on ApiException { if (mounted) setState(() => _loading = false); }
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white, title: const Text('اعلان‌ها', style: TextStyle(fontSize: 15))),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subColor = isDark ? Colors.white70 : AppColors.subLight;
+    final unreadBorder = isDark ? const Color(0xFF5EEAD4) : AppColors.teal;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Colors.white,
+        title: const Text('اعلان‌ها', style: TextStyle(fontSize: 15)),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
-              ? const Center(child: Text('اعلانی ندارید',
-                  style: TextStyle(fontSize: 12.5, color: AppColors.subLight)))
-              : RefreshIndicator(onRefresh: _load, child: ListView.builder(
-                  padding: const EdgeInsets.all(12), itemCount: _items.length,
-                  itemBuilder: (_, i) {
-                    final n = _items[i] as Map<String, dynamic>;
-                    final unread = n['read_at'] == null;
-                    return Card(margin: const EdgeInsets.only(bottom: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-                        side: unread ? const BorderSide(color: AppColors.teal, width: 1.5)
-                                     : BorderSide.none),
-                      child: Padding(padding: const EdgeInsets.all(12), child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text((n['title'] ?? '').toString(),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text((n['body'] ?? '').toString(),
-                            style: const TextStyle(fontSize: 11.5, height: 1.8,
-                                color: AppColors.subLight)),
-                      ])));
-                  })),
+              ? Center(
+                  child: Text(
+                    'اعلانی ندارید',
+                    style: TextStyle(fontSize: 12.5, color: subColor),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _items.length,
+                    itemBuilder: (_, i) {
+                      final n = _items[i] as Map<String, dynamic>;
+                      final unread = n['read_at'] == null;
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: unread
+                              ? BorderSide(color: unreadBorder, width: 1.5)
+                              : BorderSide.none,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (n['title'] ?? '').toString(),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                (n['body'] ?? '').toString(),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.8,
+                                  color: subColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
     );
   }
 }
@@ -199,30 +236,55 @@ class _ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subColor = isDark ? Colors.white70 : AppColors.subLight;
+    final iconTeal = isDark ? const Color(0xFF5EEAD4) : AppColors.teal;
+
     Widget item(IconData ic, String title, {VoidCallback? onTap}) => Card(
-      child: ListTile(leading: Icon(ic, color: AppColors.teal),
-        title: Text(title, style: const TextStyle(fontSize: 13)),
-        trailing: const Icon(Icons.chevron_left, size: 18, color: AppColors.subLight),
-        onTap: onTap));
-    return Scaffold(appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white, title: const Text('پروفایل من', style: TextStyle(fontSize: 15))),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        item(Icons.location_on_outlined, 'آدرس‌های من'),
-        item(Icons.credit_card_outlined, 'روش‌های پرداخت'),
-        item(Icons.family_restroom, 'اطلاعات بیماران خانواده'),
-        item(Icons.dark_mode_outlined, 'ظاهر برنامه: خودکار (روشن / شب / خودکار)'),
-        item(Icons.support_agent, 'پشتیبانی و شکایات'),
-        item(Icons.description_outlined, 'قوانین و مقررات'),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: () {
-          api.token = null;
-          Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => LoginScreen(api: api)), (_) => false);
-        }, icon: const Icon(Icons.logout), label: const Text('خروج از حساب')),
-        const SizedBox(height: 8),
-        const Center(child: Text('صفحات آدرس‌ها، بیماران و پشتیبانی در تکه‌های بعدی تکمیل می‌شوند',
-            style: TextStyle(fontSize: 10.5, color: AppColors.subLight))),
-      ]),
+          child: ListTile(
+            leading: Icon(ic, color: iconTeal),
+            title: Text(title, style: const TextStyle(fontSize: 13)),
+            trailing: Icon(Icons.chevron_left, size: 18, color: subColor),
+            onTap: onTap,
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Colors.white,
+        title: const Text('پروفایل من', style: TextStyle(fontSize: 15)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          item(Icons.location_on_outlined, 'آدرس‌های من'),
+          item(Icons.credit_card_outlined, 'روش‌های پرداخت'),
+          item(Icons.family_restroom, 'اطلاعات بیماران خانواده'),
+          item(Icons.dark_mode_outlined, 'ظاهر برنامه: خودکار (روشن / شب / خودکار)'),
+          item(Icons.support_agent, 'پشتیبانی و شکایات'),
+          item(Icons.description_outlined, 'قوانین و مقررات'),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              api.token = null;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => LoginScreen(api: api)),
+                (_) => false,
+              );
+            },
+            icon: const Icon(Icons.logout),
+            label: const Text('خروج از حساب'),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'صفحات آدرس‌ها، بیماران و پشتیبانی در تکه‌های بعدی تکمیل می‌شوند',
+              style: TextStyle(fontSize: 10.5, color: subColor),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
