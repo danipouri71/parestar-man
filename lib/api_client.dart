@@ -1,5 +1,5 @@
 // پرستار من — تکه ۱۰: کلاینت API (نسخه ۳ — جایگزین کامل تکه ۹)
-// اضافه‌شده: پرداخت، امتیاز، چت، اعلان‌ها
+// اضافه‌شده: پرداخت، امتیاز، چت، اعلان‌ها، افزایش فوریت
 
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -106,6 +106,8 @@ class ApiClient {
 
   Future<Map<String, dynamic>> orderDetails(int id) => _send('GET', '/orders/$id');
   Future<void> cancelOrder(int id) => _send('POST', '/orders/$id/cancel');
+  Future<Map<String, dynamic>> updateUrgency(int id, int amount) =>
+      _send('POST', '/orders/$id/urgency', body: {'urgency_amount': amount});
   Future<List<dynamic>> orderHistory() async => (await _send('GET', '/orders'))['data'];
 
   /* ================= پرداخت — تکه ۶ سرور ================= */

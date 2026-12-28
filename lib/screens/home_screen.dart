@@ -22,24 +22,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      body: IndexedStack(index: _tab, children: [
-        _HomeTab(api: widget.api),
-        HistoryScreen(api: widget.api, embedded: true),
-        _NotificationsTab(api: widget.api),
-        _ProfileTab(api: widget.api),
-      ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'تاریخچه'),
-          NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'اعلان'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'پروفایل'),
-        ],
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            _HomeTab(api: widget.api),
+            HistoryScreen(api: widget.api, embedded: true),
+            _NotificationsTab(api: widget.api),
+            _ProfileTab(api: widget.api),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'خانه',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'تاریخچه',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.notifications_outlined),
+              selectedIcon: Icon(Icons.notifications),
+              label: 'اعلان',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'پروفایل',
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -59,7 +81,10 @@ class _HomeTabState extends State<_HomeTab> {
   bool _loading = true;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -73,64 +98,128 @@ class _HomeTabState extends State<_HomeTab> {
         }
       } on ApiException {}
       if (!mounted) return;
-      setState(() { _services = s; _active = active; });
-    } on ApiException {}
-    finally { if (mounted) setState(() => _loading = false); }
+      setState(() {
+        _services = s;
+        _active = active;
+      });
+    } on ApiException {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         title: const Text('پرستار من', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_outlined))]),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
-              Text('سلام 👋', style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 8),
-              Text('چه خدمتی نیاز دارید؟', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 0.95),
-                itemCount: _services.length,
-                itemBuilder: (_, i) {
-                  final s = _services[i] as Map<String, dynamic>;
-                  return Card(child: InkWell(borderRadius: BorderRadius.circular(14),
-                    onTap: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => ServiceDetailScreen(api: widget.api, service: s)));
-                      _load();
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text('سلام 👋', style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 8),
+                  Text('چه خدمتی نیاز دارید؟', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 16),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 0.95,
+                    ),
+                    itemCount: _services.length,
+                    itemBuilder: (_, i) {
+                      final s = _services[i] as Map<String, dynamic>;
+                      return Card(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ServiceDetailScreen(
+                                  api: widget.api,
+                                  service: s,
+                                ),
+                              ),
+                            );
+                            _load();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text((s['icon'] ?? '💉').toString(), style: const TextStyle(fontSize: 26)),
+                                const SizedBox(height: 6),
+                                Text(
+                                  (s['name'] ?? '').toString(),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
                     },
-                    child: Padding(padding: const EdgeInsets.all(8),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text((s['icon'] ?? '💉').toString(), style: const TextStyle(fontSize: 26)),
-                        const SizedBox(height: 6),
-                        Text((s['name'] ?? '').toString(), textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 11)),
-                      ]))));
-                }),
-              if (_active != null) ...[
-                const SizedBox(height: 16),
-                Container(padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: AppColors.tealSoft,
-                    borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.teal)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('درخواست فعال: ${_active!['status_label'] ?? 'در جریان'}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13,
-                            color: AppColors.tealDark)),
-                    const SizedBox(height: 10),
-                    FilledButton(onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => TrackScreen(api: widget.api,
-                              orderId: (_active!['id'] as num).toInt())));
-                      _load();
-                    }, child: const Text('مشاهده سفارش')),
-                  ])),
-              ],
-            ])),
+                  ),
+                  if (_active != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.tealSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.teal),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'درخواست فعال: ${_active!['status_label'] ?? 'در جریان'}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: AppColors.tealDark,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          FilledButton(
+                            onPressed: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => TrackScreen(
+                                    api: widget.api,
+                                    orderId: (_active!['id'] as num).toInt(),
+                                  ),
+                                ),
+                              );
+                              _load();
+                            },
+                            child: const Text('مشاهده سفارش'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 }
@@ -149,17 +238,25 @@ class _NotificationsTabState extends State<_NotificationsTab> {
   bool _loading = true;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     try {
       final n = await widget.api.notifications();
       if (!mounted) return;
-      setState(() { _items = n; _loading = false; });
-    } on ApiException { if (mounted) setState(() => _loading = false); }
+      setState(() {
+        _items = n;
+        _loading = false;
+      });
+    } on ApiException {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
-    @override
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor = isDark ? Colors.white70 : AppColors.subLight;
@@ -228,22 +325,317 @@ class _NotificationsTabState extends State<_NotificationsTab> {
   }
 }
 
-/* ═══════════ تب پروفایل — P1 (نسخه پخت MVP) ═══════════ */
+/* ═══════════ تب پروفایل — P1 (قابل‌مشاهده و ویرایش محلی + لیست آدرس/بیمار) ═══════════ */
 
-class _ProfileTab extends StatelessWidget {
+class _ProfileTab extends StatefulWidget {
   const _ProfileTab({required this.api});
   final ApiClient api;
+
+  @override
+  State<_ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<_ProfileTab> {
+  Map<String, dynamic>? _me;
+  List<dynamic> _addresses = [];
+  List<dynamic> _patients = [];
+  bool _loading = true;
+  String _themeLabel = 'خودکار (روشن / شب / خودکار)';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfileData();
+  }
+
+  Future<void> _loadProfileData() async {
+    setState(() => _loading = true);
+    Map<String, dynamic>? meData;
+    List<dynamic> addrData = [];
+    List<dynamic> patData = [];
+
+    try {
+      meData = await widget.api.me();
+    } on ApiException {}
+
+    try {
+      addrData = await widget.api.addresses();
+    } on ApiException {}
+
+    try {
+      patData = await widget.api.patients();
+    } on ApiException {}
+
+    if (!mounted) return;
+    setState(() {
+      _me = meData;
+      _addresses = addrData;
+      _patients = patData;
+      _loading = false;
+    });
+  }
+
+  void _showSnack(String msg, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: const TextStyle(fontSize: 12.5)),
+        backgroundColor: error ? AppColors.danger : null,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _openUserInfoSheet() async {
+    final nameCtrl = TextEditingController(
+      text: (_me?['full_name'] ?? _me?['name'] ?? '').toString(),
+    );
+    final mobileCtrl = TextEditingController(
+      text: (_me?['mobile'] ?? _me?['phone'] ?? '').toString(),
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'اطلاعات حساب کاربری',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'نام و نام خانوادگی',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: mobileCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'شماره موبایل',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _me = {
+                      ...?_me,
+                      'full_name': nameCtrl.text.trim(),
+                      'mobile': mobileCtrl.text.trim(),
+                    };
+                  });
+                  Navigator.pop(ctx);
+                  _showSnack('اطلاعات در این نشست به‌روزرسانی شد (نیاز به endpoint سرور برای ذخیره دائمی).');
+                },
+                child: const Text('ذخیره موقت'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAddressesSheet() async {
+    final titleCtrl = TextEditingController();
+    final addressCtrl = TextEditingController();
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'آدرس‌های من',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                if (_addresses.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('آدرسی ثبت نشده است.', style: TextStyle(fontSize: 12)),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _addresses.length,
+                      itemBuilder: (_, i) {
+                        final item = _addresses[i] as Map;
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: Text((item['title'] ?? 'آدرس').toString()),
+                          subtitle: Text((item['address'] ?? '').toString()),
+                        );
+                      },
+                    ),
+                  ),
+                const Divider(),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'عنوان آدرس (مثلاً منزل)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: addressCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'نشانی کامل',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final title = titleCtrl.text.trim();
+                          final addr = addressCtrl.text.trim();
+                          if (title.isEmpty || addr.isEmpty) return;
+                          setSheetState(() => saving = true);
+                          try {
+                            await widget.api.addAddress({'title': title, 'address': addr});
+                            final updated = await widget.api.addresses();
+                            if (mounted) {
+                              setState(() => _addresses = updated);
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _showSnack('آدرس جدید ثبت شد.');
+                          } on ApiException catch (e) {
+                            setSheetState(() => saving = false);
+                            _showSnack(e.toString(), error: true);
+                          }
+                        },
+                  child: Text(saving ? 'در حال ثبت…' : 'افزودن آدرس'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPatientsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'اطلاعات بیماران خانواده',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              if (_patients.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text('بیماری ثبت نشده است.', style: TextStyle(fontSize: 12.5)),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _patients.length,
+                    itemBuilder: (_, i) {
+                      final p = _patients[i] as Map;
+                      return ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: Text((p['full_name'] ?? p['name'] ?? 'بیمار').toString()),
+                        subtitle: Text((p['relation'] ?? p['age'] ?? '').toString()),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openThemeDialog() async {
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('انتخاب ظاهر برنامه', style: TextStyle(fontSize: 15)),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'روشن'),
+            child: const Text('روشن'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'شب'),
+            child: const Text('شب'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'خودکار (روشن / شب / خودکار)'),
+            child: const Text('خودکار (روشن / شب / خودکار)'),
+          ),
+        ],
+      ),
+    );
+    if (chosen != null && mounted) {
+      setState(() => _themeLabel = chosen);
+      _showSnack('حالت نمایش روی «$chosen» تنظیم شد.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor = isDark ? Colors.white70 : AppColors.subLight;
     final iconTeal = isDark ? const Color(0xFF5EEAD4) : AppColors.teal;
+    final fullName = (_me?['full_name'] ?? _me?['name'] ?? 'کاربر پرستار من').toString();
+    final mobile = (_me?['mobile'] ?? _me?['phone'] ?? '').toString();
 
-    Widget item(IconData ic, String title, {VoidCallback? onTap}) => Card(
+    Widget item(IconData ic, String title, {String? subtitle, VoidCallback? onTap}) => Card(
           child: ListTile(
             leading: Icon(ic, color: iconTeal),
             title: Text(title, style: const TextStyle(fontSize: 13)),
+            subtitle: subtitle == null
+                ? null
+                : Text(subtitle, style: TextStyle(fontSize: 11, color: subColor)),
             trailing: Icon(Icons.chevron_left, size: 18, color: subColor),
             onTap: onTap,
           ),
@@ -254,37 +646,78 @@ class _ProfileTab extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         title: const Text('پروفایل من', style: TextStyle(fontSize: 15)),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          item(Icons.location_on_outlined, 'آدرس‌های من'),
-          item(Icons.credit_card_outlined, 'روش‌های پرداخت'),
-          item(Icons.family_restroom, 'اطلاعات بیماران خانواده'),
-          item(Icons.dark_mode_outlined, 'ظاهر برنامه: خودکار (روشن / شب / خودکار)'),
-          item(Icons.support_agent, 'پشتیبانی و شکایات'),
-          item(Icons.description_outlined, 'قوانین و مقررات'),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () {
-              api.token = null;
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => LoginScreen(api: api)),
-                (_) => false,
-              );
-            },
-            icon: const Icon(Icons.logout),
-            label: const Text('خروج از حساب'),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              'صفحات آدرس‌ها، بیماران و پشتیبانی در تکه‌های بعدی تکمیل می‌شوند',
-              style: TextStyle(fontSize: 10.5, color: subColor),
-            ),
+        actions: [
+          IconButton(
+            onPressed: _loadProfileData,
+            icon: const Icon(Icons.refresh),
           ),
         ],
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.tealSoft,
+                      child: const Icon(Icons.person, color: AppColors.tealDark),
+                    ),
+                    title: Text(fullName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    subtitle: Text(mobile.isEmpty ? 'برای ویرایش اطلاعات ضربه بزنید' : mobile),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _openUserInfoSheet,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                item(
+                  Icons.location_on_outlined,
+                  'آدرس‌های من',
+                  subtitle: '${_addresses.length} آدرس ثبت‌شده',
+                  onTap: _openAddressesSheet,
+                ),
+                item(
+                  Icons.credit_card_outlined,
+                  'روش‌های پرداخت',
+                  subtitle: 'پرداخت آنلاین و نقدی در محل',
+                  onTap: () => _showSnack('پرداخت آنلاین و نقدی در مرحله پرداخت سفارش فعال است.'),
+                ),
+                item(
+                  Icons.family_restroom,
+                  'اطلاعات بیماران خانواده',
+                  subtitle: '${_patients.length} بیمار ثبت‌شده',
+                  onTap: _openPatientsSheet,
+                ),
+                item(
+                  Icons.dark_mode_outlined,
+                  'ظاهر برنامه: $_themeLabel',
+                  onTap: _openThemeDialog,
+                ),
+                item(
+                  Icons.support_agent,
+                  'پشتیبانی و شکایات',
+                  onTap: () => _showSnack('پشتیبانی از طریق بخش تاریخچه و گفت‌وگوی سفارش در دسترس است.'),
+                ),
+                item(
+                  Icons.description_outlined,
+                  'قوانین و مقررات',
+                  onTap: () => _showSnack('لغو سفارش پیش از پذیرش پرستار رایگان است.'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    widget.api.token = null;
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => LoginScreen(api: widget.api)),
+                      (_) => false,
+                    );
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text('خروج از حساب'),
+                ),
+              ],
+            ),
     );
   }
 }
