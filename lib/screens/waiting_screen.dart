@@ -20,8 +20,9 @@ class WaitingScreen extends StatefulWidget {
   State<WaitingScreen> createState() => _WaitingState();
 }
 
-class _WaitingState extends State<WaitingScreen> {
-  Timer? _tick, _poll;
+class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
+   Timer? _tick, _poll;
+  DateTime? _deadline;
   int _remaining = 15 * 60;
   String _status = 'awaiting_acceptance';
   Map<String, dynamic>? _order;
@@ -29,13 +30,38 @@ class _WaitingState extends State<WaitingScreen> {
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1),
-        (_) => setState(() { if (_remaining > 0) _remaining--; }));
+    WidgetsBinding.instance.addObserver(this);
+    _deadline = DateTime.now().add(const Duration(minutes: 15));
+    _syncRemaining();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _syncRemaining());
     _poll = Timer.periodic(const Duration(seconds: 8), (_) => _check());
   }
 
+  void _syncRemaining() {
+    final dl = _deadline;
+    if (dl == null) return;
+    final diff = dl.difference(DateTime.now()).inSeconds;
+    final next = diff > 0 ? diff : 0;
+    if (mounted && next != _remaining) {
+      setState(() => _remaining = next);
+    }
+  }
+
   @override
-  void dispose() { _tick?.cancel(); _poll?.cancel(); super.dispose(); }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncRemaining();
+      _check();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    _poll?.cancel();
+    super.dispose();
+  }
 
   Future<void> _check() async {
     try {
