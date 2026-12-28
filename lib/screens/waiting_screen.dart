@@ -22,7 +22,7 @@ class WaitingScreen extends StatefulWidget {
 
 class _WaitingState extends State<WaitingScreen> {
   Timer? _tick, _poll;
-  int _elapsed = 0;
+  int _remaining = 15 * 60;
   String _status = 'awaiting_acceptance';
   Map<String, dynamic>? _order;
 
@@ -30,7 +30,7 @@ class _WaitingState extends State<WaitingScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1),
-        (_) => setState(() => _elapsed++));
+        (_) => setState(() { if (_remaining > 0) _remaining--; }));
     _poll = Timer.periodic(const Duration(seconds: 8), (_) => _check());
   }
 
@@ -76,7 +76,7 @@ class _WaitingState extends State<WaitingScreen> {
   }
 
   String get _mmss =>
-      '${(_elapsed ~/ 60).toString().padLeft(2, '0')}:${(_elapsed % 60).toString().padLeft(2, '0')}';
+      '${(_remaining ~/ 60).toString().padLeft(2, '0')}:${(_remaining % 60).toString().padLeft(2, '0')}';
 
   String _money(int n) {
     final s = n.abs().toString();
