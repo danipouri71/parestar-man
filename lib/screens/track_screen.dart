@@ -7,9 +7,9 @@ import '../api_client.dart';
 import '../money.dart';
 import '../theme.dart';
 import 'chat_screen.dart';
+import 'home_screen.dart';
 import 'payment_screen.dart';
 import 'rating_screen.dart';
-import 'home_screen.dart';
 
 const _steps = [
   ('accepted', 'پذیرفته شد'),
@@ -122,7 +122,7 @@ class _TrackScreenState extends State<TrackScreen> {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: avatarBg,
-                  child: const Text('👨‍⚕️', style: TextStyle(fontSize: 24)),
+                  child: const Text('👩‍⚕️', style: TextStyle(fontSize: 24)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -340,3 +340,5 @@ class _TrackScreenState extends State<TrackScreen> {
     return widgets;
   }
 }
+
+
