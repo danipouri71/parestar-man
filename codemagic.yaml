@@ -1,7 +1,7 @@
-# پرستار من — تنظیمات بیلد ابری Codemagic
+﻿# Parestar Man - Codemagic Android Debug
 workflows:
   android-debug:
-    name: Parestar Man — Android Debug
+    name: Parestar Man - Android Debug
     max_build_duration: 30
     instance_type: mac_mini_m2
     environment:
@@ -9,9 +9,9 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
-      - name: دریافت پکیج‌ها
+      - name: Get packages
         script: flutter pub get
-      - name: بیلد APK
+      - name: Build APK
         script: export JAVA_HOME=$(/usr/libexec/java_home -v 17 || /usr/libexec/java_home -v 21) && flutter build apk --debug --android-skip-build-dependency-validation --dart-define=API_BASE_URL=http://127.0.0.1:8081/parestaraman-server/public/api
     artifacts:
       - build/app/outputs/flutter-apk/app-debug.apk
