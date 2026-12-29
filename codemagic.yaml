@@ -1,4 +1,4 @@
-﻿# Parestar Man - Codemagic Android Debug
+# Parestar Man - Codemagic Android Debug
 workflows:
   android-debug:
     name: Parestar Man - Android Debug
