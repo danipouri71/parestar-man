@@ -714,26 +714,44 @@ class _U6State extends State<ReviewScreen> {
           style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.bold : FontWeight.normal))),
     ]);
 
-  Future<void> _submit() async {
+    Future<void> _submit() async {
     setState(() => _busy = true);
     try {
-      final r = await widget.api.createOrder(widget.draft.toApi(),
-          prescriptionPath: widget.draft.prescriptionPath);
+      final r = await widget.api.createOrder(
+        widget.draft.toApi(),
+        prescriptionPath: widget.draft.prescriptionPath,
+      );
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => WaitingScreen(
-        api: widget.api,
-        orderId: (r['order_id'] as num).toInt(),
-        code: (r['code'] ?? '').toString(),
-        initialTotal: ((r['base_price'] as num?)?.toInt() ?? 0) +
-            ((r['travel_fee'] as num?)?.toInt() ?? 0) +
-            ((r['urgency'] as num?)?.toInt() ?? 0),
-        isImmediate: widget.draft.immediate,
-      )));
+      final draftTotal =
+          widget.draft.basePrice + widget.draft.travelFee + widget.draft.urgency;
+      final serverTotal = (r['total_price'] as num?)?.toInt() ??
+          (r['total'] as num?)?.toInt();
+      final base = (r['base_price'] as num?)?.toInt();
+      final travel = (r['travel_fee'] as num?)?.toInt();
+      final urgency =
+          (r['urgency'] as num?)?.toInt() ?? (r['urgency_amount'] as num?)?.toInt();
+      final computedServerTotal = (base != null || travel != null || urgency != null)
+          ? (base ?? 0) + (travel ?? 0) + (urgency ?? 0)
+          : null;
+      final initialTotal = serverTotal ?? computedServerTotal ?? draftTotal;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => WaitingScreen(
+            api: widget.api,
+            orderId: (r['order_id'] as num).toInt(),
+            code: (r['code'] ?? '').toString(),
+            initialTotal: initialTotal,
+            isImmediate: widget.draft.immediate,
+          ),
+        ),
+      );
     } on ApiException catch (e) {
       _snack(context, e.toString());
       setState(() => _busy = false);
     }
   }
+
 
   @override
   Widget build(BuildContext context) {

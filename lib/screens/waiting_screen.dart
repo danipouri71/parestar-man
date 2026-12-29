@@ -8,8 +8,15 @@ import '../theme.dart';
 import 'home_screen.dart';
 
 class WaitingScreen extends StatefulWidget {
-  const WaitingScreen({super.key, required this.api, required this.orderId,
-    required this.code, required this.initialTotal, required this.isImmediate});
+  const WaitingScreen({
+    super.key,
+    required this.api,
+    required this.orderId,
+    required this.code,
+    required this.initialTotal,
+    required this.isImmediate,
+  });
+
   final ApiClient api;
   final int orderId;
   final String code;
@@ -75,10 +82,20 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
     return null;
   }
 
+  void _goHomeKeepOrder() {
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => HomeScreen(api: widget.api)),
+      (_) => false,
+    );
+  }
+
   void _applyOrderPayload(Map<String, dynamic> payload) {
     final orderMap = payload['order'] is Map
         ? Map<String, dynamic>.from(payload['order'] as Map)
-        : (payload['data'] is Map ? Map<String, dynamic>.from(payload['data'] as Map) : payload);
+        : (payload['data'] is Map
+            ? Map<String, dynamic>.from(payload['data'] as Map)
+            : payload);
 
     final urgency = _asInt(
       payload['urgency_amount'] ?? orderMap['urgency_amount'],
@@ -118,7 +135,7 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _increaseUrgency(int delta) async {
-    if (_updatingUrgency) return;
+    if (_updatingUrgency || delta <= 0) return;
     setState(() => _updatingUrgency = true);
     try {
       final res = await widget.api.updateUrgency(widget.orderId, delta);
@@ -127,8 +144,10 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
       await _check();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('فوریت سفارش به ${_money(_urgencyAmount)} تومان افزایش یافت.',
-            style: const TextStyle(fontSize: 13)),
+        content: Text(
+          'مبلغ فوریت سفارش به ${_money(_urgencyAmount)} تومان افزایش یافت.',
+          style: const TextStyle(fontSize: 13),
+        ),
         behavior: SnackBarBehavior.floating,
       ));
     } on ApiException catch (e) {
@@ -143,79 +162,87 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openUrgencyDialog() async {
-    const options = [100000, 200000, 300000, 500000];
-    int selected = 300000;
-
+  Future<void> _openCustomUrgencyDialog() async {
+    final ctrl = TextEditingController(text: '300000');
     final chosen = await showDialog<int>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('افزایش فوریت و مبلغ سفارش', style: TextStyle(fontSize: 16)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'مبلغ فوریت فعلی: ${_money(_urgencyAmount)} تومان',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: options.map((delta) {
-                  final active = selected == delta;
-                  return ChoiceChip(
-                    label: Text('+${_money(delta)}'),
-                    selected: active,
-                    onSelected: (_) => setDialogState(() => selected = delta),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('انصراف'),
+      builder: (ctx) => AlertDialog(
+        title: const Text('مبلغ دلخواه افزایش فوریت', style: TextStyle(fontSize: 16)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'مبلغ فوریت فعلی: ${_money(_urgencyAmount)} تومان',
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, selected),
-              child: const Text('ثبت افزایش'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'مبلغ افزایش (تومان)',
+                border: OutlineInputBorder(),
+              ),
             ),
           ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final cleaned = ctrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+              final val = int.tryParse(cleaned);
+              Navigator.pop(ctx, val);
+            },
+            child: const Text('ثبت افزایش'),
+          ),
+        ],
       ),
     );
 
-    if (chosen != null && mounted) {
+    if (chosen != null && chosen > 0 && mounted) {
       await _increaseUrgency(chosen);
     }
   }
 
   Future<void> _cancel() async {
-    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      title: const Text('لغو درخواست؟', style: TextStyle(fontSize: 16)),
-      content: const Text('لغو در این مرحله رایگان است و سفارش حذف می‌شود.',
-          style: TextStyle(fontSize: 13)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ادامه انتظار')),
-        FilledButton(onPressed: () => Navigator.pop(context, true),
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('لغو درخواست؟', style: TextStyle(fontSize: 16)),
+        content: const Text(
+          'لغو در این مرحله رایگان است و سفارش حذف می‌شود.',
+          style: TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ادامه انتظار'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('بله، لغو کن')),
-      ]));
+            child: const Text('بله، لغو کن'),
+          ),
+        ],
+      ),
+    );
     if (ok != true || !mounted) return;
     try {
       await widget.api.cancelOrder(widget.orderId);
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => HomeScreen(api: widget.api)), (_) => false);
+      _goHomeKeepOrder();
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(e.toString(), style: const TextStyle(fontSize: 13)),
-        backgroundColor: AppColors.danger, behavior: SnackBarBehavior.floating));
+        backgroundColor: AppColors.danger,
+        behavior: SnackBarBehavior.floating,
+      ));
     }
   }
 
@@ -232,6 +259,25 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
     return n < 0 ? '-$b' : b.toString();
   }
 
+  Widget _presetAddOnButton(int amount, Color borderColor, Color textColor, Color bgColor) {
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: _updatingUrgency ? null : () => _increaseUrgency(amount),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: textColor,
+          side: BorderSide(color: borderColor),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        child: Text(
+          '${_money(amount)}+',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final accepted = _status == 'accepted';
@@ -245,110 +291,245 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
         ? (isDark ? const Color(0xFF34D399) : const Color(0xFF0F9D6A))
         : (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626));
 
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(title: const Text('درخواست شما ثبت شد', style: TextStyle(fontSize: 15))),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        const SizedBox(height: 24),
-        if (_status == 'awaiting_acceptance') ...[
-          const Center(child: SizedBox(width: 64, height: 64,
-            child: CircularProgressIndicator(strokeWidth: 5))),
-          const SizedBox(height: 20),
-          const Center(child: Text('در جستجوی پرستار…',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
-          const SizedBox(height: 8),
-          Center(child: Text(_mmss, style: const TextStyle(
-              fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.teal))),
-          const SizedBox(height: 8),
-          Center(child: Text('به‌محض پذیرش، اطلاع می‌گیرید',
-              style: Theme.of(context).textTheme.bodySmall)),
-        ] else ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: statusBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: statusBorder),
+    final addonBg = isDark ? const Color(0xFF3A290D) : const Color(0xFFFFF8E6);
+    final addonBorder = isDark ? const Color(0xFFF59E0B) : const Color(0xFFFDBA74);
+    final addonText = isDark ? const Color(0xFFFDE68A) : const Color(0xFF9A3412);
+    final chipBg = isDark ? const Color(0xFF1E2226) : Colors.white;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _goHomeKeepOrder();
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('درخواست شما ثبت شد', style: TextStyle(fontSize: 15)),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_forward),
+              tooltip: 'بازگشت به خانه',
+              onPressed: _goHomeKeepOrder,
             ),
-            child: Column(children: [
-              Text(accepted ? '✓ درخواست شما پذیرفته شد' : 'سفارش پذیرفته نشد',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold,
-                      color: statusBorder)),
-              if (accepted && nurseName.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text('پرستار: $nurseName', style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 4),
-                Text('صفحه پیگیری زنده در مرحله بعدی اضافه می‌شود',
-                    style: TextStyle(fontSize: 11, color: subColor)),
-              ],
-              if (!accepted) ...[
-                const SizedBox(height: 6),
-                const Text('می‌توانید فوریت را افزایش دهید یا سفارش را تکرار کنید.',
-                    style: TextStyle(fontSize: 12.5)),
-              ],
-            ]),
           ),
-        ],
-        const SizedBox(height: 20),
-        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('کد سفارش', style: TextStyle(fontSize: 12.5, color: subColor)),
-            Text(widget.code, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          ]),
-          const Divider(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('مبلغ فوریت فعلی', style: TextStyle(fontSize: 12.5, color: subColor)),
-            Text('${_money(_urgencyAmount)} تومان',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          ]),
-          const Divider(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('مبلغ کل (وسایل بعداً اضافه می‌شود)',
-                style: TextStyle(fontSize: 12.5, color: subColor)),
-            Text('${_money(_currentTotal)} تومان',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.teal)),
-          ]),
-        ]))),
-        if (_status == 'awaiting_acceptance' && widget.isImmediate) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF3A290D) : const Color(0xFFFFF8E6),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? const Color(0xFFF59E0B) : const Color(0xFFFDBA74)),
-            ),
-            child: Text(
-              '⏱️ اگر تا ۱۵ دقیقه پذیرفته نشود، می‌توانید فوریت را افزایش دهید یا سفارش را تکرار کنید.',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF9A3412),
-                height: 1.9,
+          body: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              const SizedBox(height: 12),
+              if (_status == 'awaiting_acceptance') ...[
+                const Center(
+                  child: SizedBox(
+                    width: 68,
+                    height: 68,
+                    child: CircularProgressIndicator(strokeWidth: 5),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Center(
+                  child: Text(
+                    'در جستجوی پرستار...',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    _mmss,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.teal,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    '⏳ مهلت پذیرش: ۱۵ دقیقه از زمان ثبت — حتی با بستن اپ، شمارش سرور ادامه دارد',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, color: subColor, height: 1.7),
+                  ),
+                ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: statusBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        accepted ? '✓ درخواست شما پذیرفته شد' : 'سفارش پذیرفته نشد',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: statusBorder,
+                        ),
+                      ),
+                      if (accepted && nurseName.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('پرستار: $nurseName', style: const TextStyle(fontSize: 13)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'صفحه پیگیری زنده در مرحله بعدی اضافه می‌شود',
+                          style: TextStyle(fontSize: 11, color: subColor),
+                        ),
+                      ],
+                      if (!accepted) ...[
+                        const SizedBox(height: 6),
+                        const Text(
+                          'می‌توانید مبلغ فوریت را افزایش دهید یا سفارش را تکرار کنید.',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (_status == 'awaiting_acceptance') ...[
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: addonBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: addonBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '⚡ درخواست شما هنوز پذیرفته نشده؟',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: addonText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'با افزایش قیمت، احتمال پذیرش سریع‌تر بالاتر می‌رود.',
+                        style: TextStyle(fontSize: 11.5, color: addonText, height: 1.6),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _presetAddOnButton(100000, addonBorder, addonText, chipBg),
+                          const SizedBox(width: 8),
+                          _presetAddOnButton(200000, addonBorder, addonText, chipBg),
+                          const SizedBox(width: 8),
+                          _presetAddOnButton(300000, addonBorder, addonText, chipBg),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          onPressed: _updatingUrgency ? null : _openCustomUrgencyDialog,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: chipBg,
+                            foregroundColor: addonText,
+                            side: BorderSide(color: addonBorder),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            _updatingUrgency ? 'در حال ثبت...' : 'مبلغ دلخواه',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('کد سفارش', style: TextStyle(fontSize: 12.5, color: subColor)),
+                          Text(
+                            widget.code,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('مبلغ فوریت فعلی', style: TextStyle(fontSize: 12.5, color: subColor)),
+                          Text(
+                            '${_money(_urgencyAmount)} تومان',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'مبلغ اولیه (وسایل بعداً اضافه می‌شود)',
+                            style: TextStyle(fontSize: 12.5, color: subColor),
+                          ),
+                          Text(
+                            '${_money(_currentTotal)} تومان',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              if (_status == 'awaiting_acceptance' && widget.isImmediate) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: addonBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: addonBorder),
+                  ),
+                  child: Text(
+                    '⏱️ اگر تا ۱۵ دقیقه پذیرفته نشود، می‌توانید مبلغ فوریت را افزایش دهید یا سفارش را تکرار کنید.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: addonText,
+                      height: 1.9,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (_status == 'awaiting_acceptance')
+                OutlinedButton.icon(
+                  onPressed: _cancel,
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('لغو درخواست (رایگان)'),
+                )
+              else
+                FilledButton(
+                  onPressed: _goHomeKeepOrder,
+                  child: const Text('بازگشت به خانه'),
+                ),
+            ],
           ),
-        ],
-        const SizedBox(height: 20),
-        if (_status == 'awaiting_acceptance') ...[
-          FilledButton.icon(
-            onPressed: _updatingUrgency ? null : _openUrgencyDialog,
-            icon: _updatingUrgency
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.bolt, size: 18),
-            label: Text(_updatingUrgency ? 'در حال ثبت فوریت…' : 'افزایش فوریت / مبلغ'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: _cancel,
-            icon: const Icon(Icons.close, size: 18),
-            label: const Text('لغو درخواست (رایگان)'),),
-        ] else
-          FilledButton(onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => HomeScreen(api: widget.api)), (_) => false),
-            child: const Text('بازگشت به خانه')),
-      ]),
-    ));
+        ),
+      ),
+    );
   }
 }

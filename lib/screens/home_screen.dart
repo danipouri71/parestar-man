@@ -1,7 +1,9 @@
 // پرستار من — تکه ۱۰: خانه نسخه ۲ — وایرفریم U1 با نوار پایین کامل
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api_client.dart';
+import '../main.dart';
 import '../theme.dart';
 import 'history_screen.dart';
 import 'login_screen.dart';
@@ -336,16 +338,55 @@ class _ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<_ProfileTab> {
+  static const String _themePrefKey = 'app_theme_mode';
+
   Map<String, dynamic>? _me;
   List<dynamic> _addresses = [];
   List<dynamic> _patients = [];
   bool _loading = true;
   String _themeLabel = 'خودکار (روشن / شب / خودکار)';
 
+  String _labelForThemeMode(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'روشن';
+      case ThemeMode.dark:
+        return 'شب';
+      case ThemeMode.system:
+        return 'خودکار (روشن / شب / خودکار)';
+    }
+  }
+
+  Future<void> _syncThemeFromNotifier() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_themePrefKey);
+    ThemeMode mode;
+    switch (saved) {
+      case 'light':
+        mode = ThemeMode.light;
+        break;
+      case 'dark':
+        mode = ThemeMode.dark;
+        break;
+      case 'system':
+        mode = ThemeMode.system;
+        break;
+      default:
+        mode = appThemeMode.value;
+        break;
+    }
+    appThemeMode.value = mode;
+    if (mounted) {
+      setState(() => _themeLabel = _labelForThemeMode(mode));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _themeLabel = _labelForThemeMode(appThemeMode.value);
     _loadProfileData();
+    _syncThemeFromNotifier();
   }
 
   Future<void> _loadProfileData() async {
@@ -595,29 +636,35 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _openThemeDialog() async {
-    final chosen = await showDialog<String>(
+    final chosen = await showDialog<ThemeMode>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text('انتخاب ظاهر برنامه', style: TextStyle(fontSize: 15)),
         children: [
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'روشن'),
+            onPressed: () => Navigator.pop(ctx, ThemeMode.light),
             child: const Text('روشن'),
           ),
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'شب'),
+            onPressed: () => Navigator.pop(ctx, ThemeMode.dark),
             child: const Text('شب'),
           ),
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'خودکار (روشن / شب / خودکار)'),
+            onPressed: () => Navigator.pop(ctx, ThemeMode.system),
             child: const Text('خودکار (روشن / شب / خودکار)'),
           ),
         ],
       ),
     );
-    if (chosen != null && mounted) {
-      setState(() => _themeLabel = chosen);
-      _showSnack('حالت نمایش روی «$chosen» تنظیم شد.');
+    if (chosen != null) {
+      appThemeMode.value = chosen;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themePrefKey, chosen.name);
+      if (mounted) {
+        final label = _labelForThemeMode(chosen);
+        setState(() => _themeLabel = label);
+        _showSnack('حالت نمایش روی «$label» تنظیم شد.');
+      }
     }
   }
 
