@@ -714,7 +714,7 @@ class _U6State extends State<ReviewScreen> {
           style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.bold : FontWeight.normal))),
     ]);
 
-    Future<void> _submit() async {
+      Future<void> _submit() async {
     setState(() => _busy = true);
     try {
       final r = await widget.api.createOrder(
@@ -722,14 +722,31 @@ class _U6State extends State<ReviewScreen> {
         prescriptionPath: widget.draft.prescriptionPath,
       );
       if (!mounted) return;
+      final Map<String, dynamic> orderMap = r['order'] is Map
+          ? Map<String, dynamic>.from(r['order'] as Map)
+          : (r['data'] is Map
+              ? Map<String, dynamic>.from(r['data'] as Map)
+              : r);
+
+      int? asInt(dynamic v) {
+        if (v is int) return v;
+        if (v is num) return v.toInt();
+        if (v is String) return int.tryParse(v);
+        return null;
+      }
+
       final draftTotal =
           widget.draft.basePrice + widget.draft.travelFee + widget.draft.urgency;
-      final serverTotal = (r['total_price'] as num?)?.toInt() ??
-          (r['total'] as num?)?.toInt();
-      final base = (r['base_price'] as num?)?.toInt();
-      final travel = (r['travel_fee'] as num?)?.toInt();
-      final urgency =
-          (r['urgency'] as num?)?.toInt() ?? (r['urgency_amount'] as num?)?.toInt();
+      final serverTotal = asInt(r['total_price']) ??
+          asInt(orderMap['total_price']) ??
+          asInt(r['total']) ??
+          asInt(orderMap['total']);
+      final base = asInt(r['base_price']) ?? asInt(orderMap['base_price']);
+      final travel = asInt(r['travel_fee']) ?? asInt(orderMap['travel_fee']);
+      final urgency = asInt(r['urgency_amount']) ??
+          asInt(orderMap['urgency_amount']) ??
+          asInt(r['urgency']) ??
+          asInt(orderMap['urgency']);
       final computedServerTotal = (base != null || travel != null || urgency != null)
           ? (base ?? 0) + (travel ?? 0) + (urgency ?? 0)
           : null;
@@ -739,8 +756,8 @@ class _U6State extends State<ReviewScreen> {
         MaterialPageRoute(
           builder: (_) => WaitingScreen(
             api: widget.api,
-            orderId: (r['order_id'] as num).toInt(),
-            code: (r['code'] ?? '').toString(),
+            orderId: (asInt(r['order_id']) ?? asInt(orderMap['id']) ?? 0),
+            code: (r['code'] ?? orderMap['code'] ?? '').toString(),
             initialTotal: initialTotal,
             isImmediate: widget.draft.immediate,
           ),
@@ -751,6 +768,7 @@ class _U6State extends State<ReviewScreen> {
       setState(() => _busy = false);
     }
   }
+
 
 
   @override

@@ -10,6 +10,7 @@ import 'chat_screen.dart';
 import 'home_screen.dart';
 import 'payment_screen.dart';
 import 'rating_screen.dart';
+import 'waiting_screen.dart';
 
 const _steps = [
   ('accepted', 'پذیرفته شد'),
@@ -34,6 +35,7 @@ class _TrackScreenState extends State<TrackScreen> {
   Map<String, dynamic>? _order;
   String? _error;
   Timer? _poll;
+  bool _cancelling = false;
 
   @override
   void initState() {
@@ -49,16 +51,79 @@ class _TrackScreenState extends State<TrackScreen> {
     super.dispose();
   }
 
+  Map<String, dynamic> _unwrapOrder(Map<String, dynamic> raw) {
+    if (raw['order'] is Map) {
+      return Map<String, dynamic>.from(raw['order'] as Map);
+    }
+    if (raw['data'] is Map) {
+      final data = Map<String, dynamic>.from(raw['data'] as Map);
+      if (data['order'] is Map) {
+        return Map<String, dynamic>.from(data['order'] as Map);
+      }
+      return data;
+    }
+    return raw;
+  }
+
+  int? _asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v);
+    return null;
+  }
+
   Future<void> _load({bool silent = false}) async {
     try {
-      final o = await widget.api.orderDetails(widget.orderId);
+      final raw = await widget.api.orderDetails(widget.orderId);
       if (!mounted) return;
       setState(() {
-        _order = o;
+        _order = _unwrapOrder(raw);
         _error = null;
       });
     } on ApiException catch (e) {
       if (mounted && !silent) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _cancelAwaiting() async {
+    if (_cancelling) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('لغو درخواست؟', style: TextStyle(fontSize: 16)),
+        content: const Text(
+          'لغو پیش از پذیرش رایگان است و سفارش لغو می‌شود.',
+          style: TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ادامه'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('بله، لغو کن'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _cancelling = true);
+    try {
+      await widget.api.cancelOrder(widget.orderId);
+      if (!mounted) return;
+      await _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString(), style: const TextStyle(fontSize: 13)),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
     }
   }
 
@@ -75,6 +140,13 @@ class _TrackScreenState extends State<TrackScreen> {
             'پیگیری سفارش ${o?['code'] ?? ''}',
             style: const TextStyle(fontSize: 15),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'به‌روزرسانی',
+              onPressed: () => _load(),
+            ),
+          ],
         ),
         body: o == null
             ? Center(
@@ -82,12 +154,25 @@ class _TrackScreenState extends State<TrackScreen> {
                     ? const CircularProgressIndicator()
                     : Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(_error!, textAlign: TextAlign.center),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: () => _load(),
+                              child: const Text('تلاش مجدد'),
+                            ),
+                          ],
+                        ),
                       ),
               )
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: _body(context, o),
+            : RefreshIndicator(
+                onRefresh: () => _load(),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: _body(context, o),
+                ),
               ),
       ),
     );
@@ -95,8 +180,12 @@ class _TrackScreenState extends State<TrackScreen> {
 
   List<Widget> _body(BuildContext context, Map<String, dynamic> o) {
     final status = (o['status'] ?? '').toString();
-    final nurse = o['nurse'] as Map<String, dynamic>?;
-    final invoice = o['invoice'] as Map<String, dynamic>?;
+    final nurse = o['nurse'] is Map
+        ? Map<String, dynamic>.from(o['nurse'] as Map)
+        : null;
+    final invoice = o['invoice'] is Map
+        ? Map<String, dynamic>.from(o['invoice'] as Map)
+        : null;
     final reviewed = o['review_submitted'] == true;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -110,6 +199,81 @@ class _TrackScreenState extends State<TrackScreen> {
     final successColor = isDark ? const Color(0xFF34D399) : AppColors.success;
 
     final widgets = <Widget>[];
+
+    // کارت خلاصه وضعیت و مبلغ
+    final total = _asInt(invoice?['total']) ??
+        _asInt(o['total_price']) ??
+        _asInt(o['total']);
+    widgets.add(
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('وضعیت فعلی', style: TextStyle(fontSize: 12.5, color: subColor)),
+                  Text(
+                    (o['status_label'] ?? (status.isEmpty ? 'نامشخص' : status))
+                        .toString(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: activeTeal,
+                    ),
+                  ),
+                ],
+              ),
+              if (total != null) ...[
+                const Divider(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('مبلغ سفارش', style: TextStyle(fontSize: 12.5, color: subColor)),
+                    Text(
+                      '${money(total)} تومان',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    widgets.add(const SizedBox(height: 12));
+
+    // اگر هنوز در انتظار پذیرش است، امکان بازگشت به صفحه انتظار و لغو
+    if (status == 'awaiting_acceptance' || status == 'pending') {
+      widgets.add(
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => WaitingScreen(
+                api: widget.api,
+                orderId: widget.orderId,
+                code: (o['code'] ?? '').toString(),
+                initialTotal: total ?? 0,
+                isImmediate: (o['is_immediate'] == 1 || o['is_immediate'] == true),
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.hourglass_top),
+          label: const Text('بازگشت به صفحه انتظار و افزایش فوریت'),
+        ),
+      );
+      widgets.add(const SizedBox(height: 10));
+      widgets.add(
+        OutlinedButton.icon(
+          onPressed: _cancelling ? null : _cancelAwaiting,
+          icon: const Icon(Icons.close),
+          label: Text(_cancelling ? 'در حال لغو…' : 'لغو درخواست (رایگان)'),
+        ),
+      );
+      widgets.add(const SizedBox(height: 12));
+    }
 
     // پرستار — مثل U8/U9
     if (nurse != null) {
@@ -225,7 +389,7 @@ class _TrackScreenState extends State<TrackScreen> {
       widgets.add(const SizedBox(height: 12));
     }
 
-    // دکمه پرداخت — فقط از وضعیت درست (تکه ۶ سرور هم قفل است)
+    // دکمه پرداخت
     final cashPending = invoice != null &&
         invoice['status'] == 'awaiting' &&
         invoice['method'] == 'cash' &&
@@ -340,5 +504,3 @@ class _TrackScreenState extends State<TrackScreen> {
     return widgets;
   }
 }
-
-

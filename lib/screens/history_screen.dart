@@ -6,6 +6,8 @@ import '../api_client.dart';
 import '../money.dart';
 import '../theme.dart';
 import 'order_wizard.dart';
+import 'track_screen.dart';
+import 'waiting_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.api, this.embedded = false});
@@ -119,16 +121,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           return Card(
                             child: ListTile(
                               title: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    '${svc['icon'] ?? '💉'} ${svc['name'] ?? ''}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
+                                  Expanded(
+                                    child: Text(
+                                      '${svc['icon'] ?? '💉'} ${svc['name'] ?? ''}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
@@ -154,6 +159,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 child: Text(
                                   '${o['created_at_label'] ?? ''}'
                                   '${o['nurse_name'] != null ? ' — ${(o['nurse_name']).toString()}' : ''}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 11, color: subColor),
                                 ),
                               ),
@@ -169,14 +176,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                       ),
                                     )
                                   : null,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => _DetailScreen(
-                                    api: widget.api,
-                                    orderId: (o['id'] as num).toInt(),
+                              onTap: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => _DetailScreen(
+                                      api: widget.api,
+                                      orderId: (o['id'] as num).toInt(),
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                                if (mounted) _load();
+                              },
                             ),
                           );
                         },
@@ -284,6 +294,10 @@ class _DetailState extends State<_DetailScreen> {
     final o = _o;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final successColor = isDark ? const Color(0xFF34D399) : AppColors.success;
+    final status = (o?['status'] ?? '').toString();
+    final isAwaiting = status == 'awaiting_acceptance' || status == 'pending';
+    final isClosed = const {'completed', 'cancelled', 'expired'}.contains(status);
+    final totalNum = (o?['total_price'] ?? o?['total']) as num?;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -323,6 +337,45 @@ class _DetailState extends State<_DetailScreen> {
                         style: TextStyle(fontSize: 12, color: successColor),
                       ),
                     ),
+                  if (isAwaiting) ...[
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => WaitingScreen(
+                              api: widget.api,
+                              orderId: widget.orderId,
+                              code: (o['code'] ?? '').toString(),
+                              initialTotal: totalNum?.toInt() ?? 0,
+                              isImmediate: o['is_immediate'] == 1 ||
+                                  o['is_immediate'] == true,
+                            ),
+                          ),
+                        );
+                        if (mounted) _load();
+                      },
+                      icon: const Icon(Icons.hourglass_top),
+                      label: const Text('ورود به صفحه انتظار'),
+                    ),
+                    const SizedBox(height: 10),
+                  ] else if (!isClosed && status.isNotEmpty) ...[
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => TrackScreen(
+                              api: widget.api,
+                              orderId: widget.orderId,
+                            ),
+                          ),
+                        );
+                        if (mounted) _load();
+                      },
+                      icon: const Icon(Icons.route),
+                      label: const Text('پیگیری زنده سفارش'),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   FilledButton.icon(
                     onPressed: () {
                       final svc = (o['service'] as Map<String, dynamic>?) ?? {};

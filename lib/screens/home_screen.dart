@@ -9,6 +9,7 @@ import 'history_screen.dart';
 import 'login_screen.dart';
 import 'order_wizard.dart';
 import 'track_screen.dart';
+import 'waiting_screen.dart';
 
 /// نگهدارنده ApiClient — هنگام ورود ساخته و به تب‌ها پاس داده می‌شود
 class HomeScreen extends StatefulWidget {
@@ -21,6 +22,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  int _historyReloadTick = 0;
+
+  void _openTab(int index) {
+    setState(() {
+      _tab = index;
+      if (index == 1) _historyReloadTick++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,15 +39,23 @@ class _HomeScreenState extends State<HomeScreen> {
         body: IndexedStack(
           index: _tab,
           children: [
-            _HomeTab(api: widget.api),
-            HistoryScreen(api: widget.api, embedded: true),
+            _HomeTab(
+              api: widget.api,
+              onOpenNotifications: () => _openTab(2),
+              onOrderMutated: () => setState(() => _historyReloadTick++),
+            ),
+            HistoryScreen(
+              key: ValueKey('history_$_historyReloadTick'),
+              api: widget.api,
+              embedded: true,
+            ),
             _NotificationsTab(api: widget.api),
             _ProfileTab(api: widget.api),
           ],
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: _openTab,
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.home_outlined),
@@ -70,8 +87,14 @@ class _HomeScreenState extends State<HomeScreen> {
 /* ═══════════ تب خانه — U1 ═══════════ */
 
 class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.api});
+  const _HomeTab({
+    required this.api,
+    required this.onOpenNotifications,
+    required this.onOrderMutated,
+  });
   final ApiClient api;
+  final VoidCallback onOpenNotifications;
+  final VoidCallback onOrderMutated;
 
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -95,8 +118,8 @@ class _HomeTabState extends State<_HomeTab> {
       Map<String, dynamic>? active;
       try {
         final r = await widget.api.activeOrder();
-        if (r['has_active'] == true && r['order'] != null) {
-          active = r['order'] as Map<String, dynamic>;
+        if (r['has_active'] == true && r['order'] is Map) {
+          active = Map<String, dynamic>.from(r['order'] as Map);
         }
       } on ApiException {}
       if (!mounted) return;
@@ -112,6 +135,8 @@ class _HomeTabState extends State<_HomeTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -119,7 +144,7 @@ class _HomeTabState extends State<_HomeTab> {
         title: const Text('پرستار من', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: widget.onOpenNotifications,
             icon: const Icon(Icons.notifications_outlined),
           ),
         ],
@@ -159,6 +184,7 @@ class _HomeTabState extends State<_HomeTab> {
                                 ),
                               ),
                             );
+                            widget.onOrderMutated();
                             _load();
                           },
                           child: Padding(
@@ -182,42 +208,79 @@ class _HomeTabState extends State<_HomeTab> {
                   ),
                   if (_active != null) ...[
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.tealSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.teal),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'درخواست فعال: ${_active!['status_label'] ?? 'در جریان'}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: AppColors.tealDark,
+                    Builder(builder: (context) {
+                      final active = _active!;
+                      final status = (active['status'] ?? '').toString();
+                      final isAwaiting =
+                          status == 'awaiting_acceptance' || status == 'pending';
+                      final orderId = (active['id'] as num).toInt();
+                      final totalNum =
+                          (active['total_price'] ?? active['total']) as num?;
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF11403A)
+                              : AppColors.tealSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF5EEAD4)
+                                : AppColors.teal,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'درخواست فعال: ${active['status_label'] ?? 'در جریان'}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.tealDark,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          FilledButton(
-                            onPressed: () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => TrackScreen(
-                                    api: widget.api,
-                                    orderId: (_active!['id'] as num).toInt(),
-                                  ),
-                                ),
-                              );
-                              _load();
-                            },
-                            child: const Text('مشاهده سفارش'),
-                          ),
-                        ],
-                      ),
-                    ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: () async {
+                                if (isAwaiting) {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => WaitingScreen(
+                                        api: widget.api,
+                                        orderId: orderId,
+                                        code: (active['code'] ?? '').toString(),
+                                        initialTotal: totalNum?.toInt() ?? 0,
+                                        isImmediate: active['is_immediate'] == 1 ||
+                                            active['is_immediate'] == true,
+                                      ),
+                                    ),
+                                  );
+                                } else {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => TrackScreen(
+                                        api: widget.api,
+                                        orderId: orderId,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                widget.onOrderMutated();
+                                _load();
+                              },
+                              child: Text(
+                                isAwaiting
+                                    ? 'ادامه در صفحه انتظار'
+                                    : 'مشاهده سفارش',
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
                   ],
                 ],
               ),
