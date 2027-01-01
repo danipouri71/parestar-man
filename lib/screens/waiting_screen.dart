@@ -90,7 +90,7 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _applyOrderPayload(Map<String, dynamic> payload) {
+    void _applyOrderPayload(Map<String, dynamic> payload) {
     final orderMap = payload['order'] is Map
         ? Map<String, dynamic>.from(payload['order'] as Map)
         : (payload['data'] is Map
@@ -98,26 +98,39 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
             : payload);
 
     final urgency = _asInt(
-      payload['urgency_amount'] ?? orderMap['urgency_amount'],
-    );
-    final total = _asInt(
+          payload['urgency_amount'] ??
+              orderMap['urgency_amount'] ??
+              orderMap['urgency'],
+        ) ??
+        _urgencyAmount;
+
+    final base = _asInt(payload['base_price'] ?? orderMap['base_price']);
+    final travel = _asInt(payload['travel_fee'] ?? orderMap['travel_fee']);
+    final computedFromParts = (base != null || travel != null)
+        ? (base ?? 0) + (travel ?? 0) + urgency
+        : null;
+
+    final serverTotal = _asInt(
       payload['total_price'] ?? orderMap['total_price'] ?? orderMap['total'],
     );
+
     final status = (orderMap['status'] ?? payload['status'] ?? '').toString();
 
     setState(() {
       _order = orderMap;
-      if (urgency != null) _urgencyAmount = urgency;
-      if (total != null) {
-        _currentTotal = total;
-      } else if (urgency != null) {
-        _currentTotal = widget.initialTotal + urgency;
+      _urgencyAmount = urgency;
+      final resolvedTotal = serverTotal ?? computedFromParts;
+      if (resolvedTotal != null && resolvedTotal > 0) {
+        _currentTotal = resolvedTotal;
+      } else if (_currentTotal <= 0 && widget.initialTotal > 0) {
+        _currentTotal = widget.initialTotal;
       }
       if (status.isNotEmpty) {
         _status = status;
       }
     });
   }
+
 
   Future<void> _check() async {
     try {
@@ -504,14 +517,14 @@ class _WaitingState extends State<WaitingScreen> with WidgetsBindingObserver {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: addonBorder),
                   ),
-                  child: Text(
+                   child: Text(
                     '⏱️ اگر تا ۱۵ دقیقه پذیرفته نشود، می‌توانید مبلغ فوریت را افزایش دهید یا سفارش را تکرار کنید.',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: addonText,
-                      height: 1.9,
+                              style: TextStyle(
+                   fontSize: 11.5,
+                   color: addonText,
+                   height: 1.9,
                     ),
-                  ),
+                   ),
                 ),
               ],
               const SizedBox(height: 18),

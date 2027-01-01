@@ -29,6 +29,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _load();
   }
 
+  int? _asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) {
+      final cleaned = v.replaceAll(RegExp(r'[^0-9\-]'), '');
+      return int.tryParse(cleaned);
+    }
+    return null;
+  }
+
   Future<void> _load() async {
     try {
       final h = await widget.api.orderHistory();
@@ -72,31 +82,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     final body = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              for (final (i, label) in const [
-                (0, 'همه'),
-                (1, 'جاری'),
-                (2, 'انجام‌شده'),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _filter == i ? chipSelectedFg : null,
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (i, label) in const [
+                    (0, 'همه'),
+                    (1, 'جاری'),
+                    (2, 'انجام‌شده'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _filter == i ? chipSelectedFg : null,
+                          ),
+                        ),
+                        selected: _filter == i,
+                        onSelected: (_) => setState(() => _filter = i),
+                        selectedColor: chipSelectedBg,
                       ),
                     ),
-                    selected: _filter == i,
-                    onSelected: (_) => setState(() => _filter = i),
-                    selectedColor: chipSelectedBg,
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -112,14 +128,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                         itemCount: _filtered.length,
                         itemBuilder: (_, i) {
                           final o = _filtered[i] as Map<String, dynamic>;
                           final s = (o['status'] ?? '').toString();
-                          final svc = o['service'] as Map<String, dynamic>? ?? {};
+                          final svc = o['service'] is Map
+                              ? Map<String, dynamic>.from(o['service'] as Map)
+                              : <String, dynamic>{};
+                          final totalVal = _asInt(o['total'] ?? o['total_price']);
+                          final nurseName = o['nurse_name']?.toString();
+                          final createdLabel =
+                              (o['created_at_label'] ?? '').toString();
+                          final code = (o['code'] ?? '').toString();
+
                           return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               title: Row(
                                 children: [
                                   Expanded(
@@ -155,18 +184,43 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 ],
                               ),
                               subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  '${o['created_at_label'] ?? ''}'
-                                  '${o['nurse_name'] != null ? ' — ${(o['nurse_name']).toString()}' : ''}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11, color: subColor),
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (createdLabel.isNotEmpty || code.isNotEmpty)
+                                      Text(
+                                        [
+                                          if (code.isNotEmpty) code,
+                                          if (createdLabel.isNotEmpty)
+                                            createdLabel,
+                                        ].join(' • '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: subColor,
+                                        ),
+                                      ),
+                                    if (nurseName != null && nurseName.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Text(
+                                          'پرستار: $nurseName',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: subColor,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              trailing: o['total'] != null
+                              trailing: totalVal != null
                                   ? Text(
-                                      '${money((o['total'] as num).toInt())}',
+                                      '${money(totalVal)}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -177,11 +231,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     )
                                   : null,
                               onTap: () async {
+                                final oid = _asInt(o['id']);
+                                if (oid == null) return;
                                 await Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => _DetailScreen(
                                       api: widget.api,
-                                      orderId: (o['id'] as num).toInt(),
+                                      orderId: oid,
                                     ),
                                   ),
                                 );
@@ -231,11 +287,26 @@ class _DetailState extends State<_DetailScreen> {
     _load();
   }
 
+  int? _asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) {
+      final cleaned = v.replaceAll(RegExp(r'[^0-9\-]'), '');
+      return int.tryParse(cleaned);
+    }
+    return null;
+  }
+
   Future<void> _load() async {
     try {
-      final o = await widget.api.orderDetails(widget.orderId);
+      final raw = await widget.api.orderDetails(widget.orderId);
       if (!mounted) return;
-      setState(() => _o = o);
+      final orderMap = raw['order'] is Map
+          ? Map<String, dynamic>.from(raw['order'] as Map)
+          : (raw['data'] is Map
+              ? Map<String, dynamic>.from(raw['data'] as Map)
+              : raw);
+      setState(() => _o = orderMap);
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -258,12 +329,15 @@ class _DetailState extends State<_DetailScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(l, style: TextStyle(fontSize: 12.5, color: subColor)),
-          Text(
-            v,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              color: bold ? totalColor : null,
+          Flexible(
+            child: Text(
+              v,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+                color: bold ? totalColor : null,
+              ),
             ),
           ),
         ],
@@ -272,7 +346,7 @@ class _DetailState extends State<_DetailScreen> {
   }
 
   List<Widget> _invoiceRows(Map<String, dynamic> inv) {
-    int n(String k) => (inv[k] as num? ?? 0).toInt();
+    int n(String k) => _asInt(inv[k]) ?? 0;
     return [
       _row('هزینه خدمت', '${money(n('base_price'))} تومان'),
       _row('رفت‌وآمد', '${money(n('travel_fee'))} تومان'),
@@ -297,7 +371,7 @@ class _DetailState extends State<_DetailScreen> {
     final status = (o?['status'] ?? '').toString();
     final isAwaiting = status == 'awaiting_acceptance' || status == 'pending';
     final isClosed = const {'completed', 'cancelled', 'expired'}.contains(status);
-    final totalNum = (o?['total_price'] ?? o?['total']) as num?;
+    final totalVal = _asInt(o?['total_price'] ?? o?['total']);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -316,6 +390,12 @@ class _DetailState extends State<_DetailScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _row(
+                    'وضعیت',
+                    (o['status_label'] ?? (status.isEmpty ? '—' : status))
+                        .toString(),
+                    bold: true,
+                  ),
+                  _row(
                     'خدمت',
                     ((o['service'] as Map<String, dynamic>?)?['name'] ?? '—')
                         .toString(),
@@ -327,8 +407,10 @@ class _DetailState extends State<_DetailScreen> {
                   ),
                   _row('آدرس', (o['address_text'] ?? '—').toString()),
                   const Divider(height: 18),
-                  if (o['invoice'] != null)
-                    ..._invoiceRows(o['invoice'] as Map<String, dynamic>),
+                  if (o['invoice'] is Map)
+                    ..._invoiceRows(
+                      Map<String, dynamic>.from(o['invoice'] as Map),
+                    ),
                   const SizedBox(height: 16),
                   if (o['review_submitted'] == true)
                     Center(
@@ -346,7 +428,7 @@ class _DetailState extends State<_DetailScreen> {
                               api: widget.api,
                               orderId: widget.orderId,
                               code: (o['code'] ?? '').toString(),
-                              initialTotal: totalNum?.toInt() ?? 0,
+                              initialTotal: totalVal ?? 0,
                               isImmediate: o['is_immediate'] == 1 ||
                                   o['is_immediate'] == true,
                             ),
